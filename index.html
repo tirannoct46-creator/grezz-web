@@ -52,6 +52,7 @@ header h1{font-size:1.25rem}
  #player .row{position:absolute;top:env(safe-area-inset-top);left:env(safe-area-inset-left);right:env(safe-area-inset-right);justify-content:space-between;z-index:1;opacity:.8}
  #player .row>*{flex:0 0 auto}
 }
+#pwbox>input{flex:1;min-width:0}#pwbox>button{flex:0 0 52px}
 </style></head><body>
 <header><img src="icon-180.png" alt=""><h1 id="title">GREZZ TV</h1><button id="home" hidden>←</button><button id="lists">👥</button></header>
 <main>
@@ -66,7 +67,7 @@ header h1{font-size:1.25rem}
 <dialog id="dlg"><h2>Le tue playlist</h2><div id="saved"></div>
  <h3>＋ Aggiungi playlist</h3><select id="type"><option value="x">Xtream Codes</option><option value="m3u">Indirizzo M3U</option><option value="file">File M3U</option></select>
  <input id="name" placeholder="Qualsiasi nome">
- <input id="user" placeholder="Nome utente" autocapitalize="off" autocorrect="off"><input id="pass" type="password" placeholder="Password">
+ <input id="user" placeholder="Nome utente" autocapitalize="off" autocorrect="off"><div id="pwbox" class="row"><input id="pass" type="password" placeholder="Password" autocapitalize="off" autocorrect="off"><button id="eye" type="button" aria-label="Mostra password"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12Q12 1 22 12Q12 23 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M4 3l16 18" style="display:none"/></svg></button></div>
  <input id="url" placeholder="http://server:porta" autocapitalize="off" autocorrect="off"><input id="file" type="file" hidden>
  <div class="row"><button id="add">Salva</button><button id="shut">Chiudi</button></div>
 </dialog>
@@ -181,13 +182,18 @@ function showLists(){
   }));
   if(!$('dlg').open)$('dlg').showModal();
 }
-$('type').onchange=()=>{const t=$('type').value;$('url').hidden=t==='file';$('user').hidden=$('pass').hidden=t!=='x';$('file').hidden=t!=='file'};
+$('type').onchange=()=>{const t=$('type').value;$('url').hidden=t==='file';$('user').hidden=$('pwbox').hidden=t!=='x';$('file').hidden=t!=='file'};
+function reveal(on){
+  $('pass').type=on?'text':'password';$('slash').style.display=on?'':'none';
+  $('eye').ariaLabel=on?'Nascondi password':'Mostra password';
+}
+$('eye').onclick=()=>reveal($('pass').type==='password');
 $('add').onclick=async()=>{
   const type=$('type').value,url=$('url').value.trim().replace(/\/+$/,'');
   const item={type,url,name:$('name').value.trim()||'Lista '+(lists.length+1),user:$('user').value.trim(),pass:$('pass').value};
   if(type==='file'){const f=$('file').files[0];if(!f)return;item.text=await f.text()}else if(!url)return;
   lists.push(item);active=lists.length-1;write('lists',lists);write('active',active);cache={};
-  for(const id of ['name','url','user','pass','file'])$(id).value='';
+  for(const id of ['name','url','user','pass','file'])$(id).value='';reveal(false);
   $('dlg').close();goHome();
 };
 TITLES.forEach((t,i)=>{
