@@ -73,8 +73,8 @@ function frame(now){
     const px=90+i*260-move;
     if(px<-100||px>W+100)continue;
     [-28,6,38].forEach((o,j)=>kid(px+o,306+j%2*5,i*3+j,t));
-    const say=['Ué!','Ahah','…','Oh, frà!','Dai!'][(i+Math.floor(t/1.5))%5];
-    box(px-30,194,62,22,'#fff',10);x.fillStyle='#111';x.font='bold 12px sans-serif';x.textAlign='center';x.fillText(say,px+1,209);
+    const say=["Ciao N'bare","Ciao Vita","N'Bare - N'bare"][(i+Math.floor(t/2))%3];
+    x.font='bold 12px sans-serif';x.textAlign='center';const bw=x.measureText(say).width+18;box(px+1-bw/2,194,bw,22,'#fff',10);x.fillStyle='#111';x.fillText(say,px+1,209);
   }
   walker(Math.min(W/2,-60+(W/2+60)*t/5),t,t<9);
   if(t>11.5){
