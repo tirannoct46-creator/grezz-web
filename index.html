@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#150a2e"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<title>GREZZ TV</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font:16px -apple-system,sans-serif;color:#fff;background:linear-gradient(160deg,#150a2e,#6a1b9a 55%,#1b1040) fixed;min-height:100dvh;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select{font:inherit;color:#fff;border:0;border-radius:12px;background:#0008;padding:12px;min-height:44px}
+input,select{width:100%}
+header{display:flex;gap:8px;align-items:center;padding:10px}
+header h1{flex:1;font-size:20px}header img{width:44px;height:44px;border-radius:10px}
+main{padding:0 10px 20px}
+.tile{display:flex;gap:8px;margin-bottom:12px}
+.tile button:first-child{flex:1;height:110px;font-size:24px;font-weight:700}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#cats{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
+#cats button{white-space:nowrap;font-size:14px}#cats .on{background:#0891b2}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.card{position:relative;background:#0007;border-radius:12px;overflow:hidden}
+.card>button{display:block;width:100%;padding:0;background:none;font-size:12px}
+.card img,.ph{display:block;width:100%;aspect-ratio:2/3;object-fit:cover}
+.live img,.live .ph{aspect-ratio:16/10;object-fit:contain}
+.card span{display:block;padding:6px;height:42px;overflow:hidden}
+.card .fav{position:absolute;top:4px;right:4px;width:44px;padding:0}
+#player{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:2}
+video{flex:1;min-height:0;width:100%}
+dialog{margin:auto;width:min(92vw,420px);background:#1b1040;color:#fff;border:0;border-radius:16px;padding:16px}
+dialog>*{margin-bottom:8px}
+[hidden]{display:none!important}
+/* Dimensioni proporzionate allo schermo */
+html{font-size:clamp(14px,1.2vw + 1.2vh + 6px,22px)}
+body{font-size:1rem}
+header h1{font-size:1.25rem}
+#grid{grid-template-columns:repeat(auto-fill,minmax(clamp(100px,16vmin + 40px,190px),1fr))}
+/* Orizzontale: tre riquadri affiancati, categorie a sinistra */
+@media (orientation:landscape){
+ header{padding:6px 10px}
+ #tiles{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;margin-bottom:10px}
+ .tile{flex-direction:column;margin:0;gap:4px}
+ .tile button:first-child{flex:none;height:clamp(120px,45vh,380px)}
+ #browse:not([hidden]){display:grid;grid-template-columns:clamp(150px,24vw,300px) 1fr;grid-template-rows:auto auto 1fr auto;gap:8px 10px;
+  height:calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ #search{grid-column:1;grid-row:1}
+ #cats{grid-column:1;grid-row:2/5;flex-direction:column;overflow-y:auto;min-height:0;padding:0}
+ #cats button{white-space:normal;text-align:left;flex:none}
+ #grid{grid-column:2;grid-row:1/4;overflow-y:auto;min-height:0;align-content:start}
+ #more{grid-column:2;grid-row:4}
+ main{padding-bottom:0}
+ #player .row{position:absolute;top:env(safe-area-inset-top);left:env(safe-area-inset-left);right:env(safe-area-inset-right);justify-content:space-between;z-index:1;opacity:.8}
+ #player .row>*{flex:0 0 auto}
+}
+</style></head><body>
+<header><img src="icon-180.png" alt=""><h1 id="title">GREZZ TV</h1><button id="home" hidden>←</button><button id="lists">👥</button></header>
+<main>
+ <section id="menu">
+  <div id="tiles"></div>
+  <div class="row"><button id="favs">★ Preferiti</button><button id="recent">🕘 Recenti</button></div>
+ </section>
+ <section id="browse" hidden><input id="search" type="search" placeholder="Cerca"><div id="cats"></div><div id="grid"></div><button id="more">Mostra altri</button></section>
+ <p id="status" role="status" style="padding:12px 0"></p>
+</main>
+<div id="player" hidden><div class="row" style="flex:none;padding:8px"><button id="close">✕ Chiudi</button><button id="restart">⏮ Dall'inizio</button><button id="format">⛶ Formato</button></div><video id="video" controls playsinline></video></div>
+<dialog id="dlg"><h2>Le tue playlist</h2><div id="saved"></div>
+ <h3>＋ Aggiungi playlist</h3><select id="type"><option value="x">Xtream Codes</option><option value="m3u">Indirizzo M3U</option><option value="file">File M3U</option></select>
+ <input id="name" placeholder="Nome"><input id="url" placeholder="https://server:porta" autocapitalize="off" autocorrect="off">
+ <input id="user" placeholder="Utente" autocapitalize="off" autocorrect="off"><input id="pass" type="password" placeholder="Password"><input id="file" type="file" hidden>
+ <div class="row"><button id="add">Salva</button><button id="shut">Chiudi</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id),TITLES=['📺 Diretta TV','🎬 Film','🎞 Serie'],KINDS=['live','vod','series'];
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{say('Memoria del telefono piena')}};
+let lists=read('lists',[]),active=read('active',0),cache={},all=[],group=null,limit=120,back=null,hls,format=0,busy=0;
+const say=t=>$('status').textContent=t;
+const el=(tag,text,click)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(click)e.onclick=click;return e};
+const acc=()=>lists[active];
+const adult=g=>/adult|xxx|porn|erotic|18\s*\+|\+\s*18/i.test(g)?1:0;
+
+function parse(text){
+  const out=[];let info;
+  for(const raw of text.split(/\r?\n/)){
+    const l=raw.trim();
+    if(l.startsWith('#EXTINF'))info=l;
+    else if(info&&l&&!l.startsWith('#')){
+      const attr=k=>info.match(new RegExp(k+'="([^"]*)"'))?.[1];
+      const kind=/\/series\//.test(l)?2:/\/movie\/|\.(mp4|mkv|avi)(\?|$)/i.test(l)?1:0;
+      out.push({name:info.replace(/"[^"]*"/g,'').split(',').slice(1).join(',')||'Senza nome',group:attr('group-title')||'Altro',icon:attr('tvg-logo'),url:l,kind});
+      info=null;
+    }
+  }
+  return out;
+}
+async function get(url,type='json'){const r=await fetch(url);if(!r.ok)throw 0;return r[type]()}
+const api=a=>`${acc().url}/player_api.php?username=${encodeURIComponent(acc().user)}&password=${encodeURIComponent(acc().pass)}&action=${a}`;
+const stream=(k,id,ext)=>`${acc().url}/${k}/${encodeURIComponent(acc().user)}/${encodeURIComponent(acc().pass)}/${id}.${ext}`;
+
+async function load(i,force){
+  const a=acc();
+  if(a.type!=='x'){
+    if(!cache.m3u||(force&&a.type==='m3u'))cache.m3u=parse(a.type==='m3u'?await get(a.url,'text'):a.text);
+    return cache.m3u.filter(x=>x.kind===i);
+  }
+  if(cache[i]&&!force)return cache[i];
+  const k=KINDS[i],cats=await get(api(`get_${k}_categories`)),data=await get(api(i===2?'get_series':`get_${k}_streams`));
+  const names=Object.fromEntries(cats.map(c=>[c.category_id,c.category_name])),order=cats.map(c=>c.category_name);
+  const items=data.map(s=>({name:String(s.name),group:names[s.category_id]||'Altro',icon:s.stream_icon||s.cover,kind:i,
+    series:i===2?s.series_id:0,url:i===2?'':i?stream('movie',s.stream_id,s.container_extension||'mp4'):stream('live',s.stream_id,'m3u8')}));
+  items.order=order;return cache[i]=items;
+}
+async function run(task){
+  const n=++busy;say('Caricamento…');
+  try{const done=await task();if(n===busy){say('');done()}}
+  catch{if(n===busy)say('Non riesco a caricare. Controlla i dati: il server deve usare https e permettere l’accesso dal browser.')}
+}
+function open(i,force){
+  if(!acc())return showLists();
+  run(async()=>{const items=await load(i,force);return()=>show(TITLES[i],items)});
+}
+function show(title,items,parent){
+  all=items;back=parent||null;group=null;limit=120;
+  $('title').textContent=title;$('search').value='';
+  $('menu').hidden=true;$('browse').hidden=false;$('home').hidden=false;
+  const found=[...new Set(all.map(x=>x.group))];
+  const groups=[...new Set([...(items.order||[]),...found])].filter(g=>found.includes(g)).sort((a,b)=>adult(a)-adult(b));
+  $('cats').replaceChildren(...[null,...groups].map(g=>{
+    const b=el('button',g??'Tutto',()=>{group=g;limit=120;$('grid').scrollTop=0;for(const c of $('cats').children)c.classList.toggle('on',c===b);render()});
+    b.classList.toggle('on',g===null);return b;
+  }));
+  render();scrollTo(0,0);
+}
+const key=x=>x.url+(x.series||'');
+function render(){
+  const q=$('search').value.toLowerCase(),favs=new Set(read('fav',[]).map(key));
+  const list=all.filter(x=>(group===null||x.group===group)&&x.name.toLowerCase().includes(q)).sort((a,b)=>adult(a.group)-adult(b.group));
+  $('grid').replaceChildren(...list.slice(0,limit).map(x=>{
+    const card=el('div'),main=el('button','',()=>choose(x));
+    card.className='card'+(x.kind===0?' live':'');
+    let pic=el('div');pic.className='ph';
+    if(x.icon){pic=el('img');pic.loading='lazy';pic.src=x.icon;pic.alt=''}
+    main.append(pic,el('span',x.name));
+    const star=el('button',favs.has(key(x))?'★':'☆',()=>{
+      let f=read('fav',[]);const had=f.some(y=>key(y)===key(x));
+      f=had?f.filter(y=>key(y)!==key(x)):[...f,x];write('fav',f);star.textContent=had?'☆':'★';
+    });
+    star.className='fav';card.append(main,star);return card;
+  }));
+  $('more').hidden=list.length<=limit;
+}
+function choose(x){
+  write('recent',[x,...read('recent',[]).filter(y=>key(y)!==key(x))].slice(0,30));
+  if(!x.series)return play(x);
+  run(async()=>{
+    const info=await get(api('get_series_info')+'&series_id='+x.series);
+    const eps=Object.values(info.episodes||{}).flat().map(e=>({name:e.title,group:'Stagione '+e.season,icon:x.icon,kind:2,url:stream('series',e.id,e.container_extension||'mp4')}));
+    const parent={title:$('title').textContent,items:all};
+    return()=>show(x.name,eps,parent);
+  });
+}
+function play(x){
+  const v=$('video');hls?.destroy();hls=null;
+  $('player').hidden=false;$('restart').hidden=x.kind===0;
+  if(/\.m3u8(\?|$)/i.test(x.url)&&!v.canPlayType('application/vnd.apple.mpegurl')&&window.Hls?.isSupported()){
+    hls=new Hls();hls.loadSource(x.url);hls.attachMedia(v);
+  }else v.src=x.url;
+  v.onerror=()=>{stop();say('Formato o flusso non riproducibile su questo telefono.')};
+  v.play().catch(()=>{});
+}
+function stop(){const v=$('video');v.onerror=null;hls?.destroy();hls=null;v.pause();v.removeAttribute('src');v.load();$('player').hidden=true}
+function goHome(){busy++;say('');$('menu').hidden=false;$('browse').hidden=true;$('home').hidden=true;$('title').textContent='GREZZ TV'}
+
+function showLists(){
+  $('saved').replaceChildren(...lists.map((l,i)=>{
+    const row=el('div');row.className='row';
+    row.append(el('button',(i===active?'● ':'○ ')+l.name,()=>{active=i;write('active',i);cache={};$('dlg').close();goHome()}),
+      el('button','🗑',()=>{if(!confirm('Eliminare '+l.name+'?'))return;lists.splice(i,1);active=0;cache={};write('lists',lists);write('active',0);showLists()}));
+    row.lastChild.style.flex='0 0 52px';return row;
+  }));
+  if(!$('dlg').open)$('dlg').showModal();
+}
+$('type').onchange=()=>{const t=$('type').value;$('url').hidden=t==='file';$('user').hidden=$('pass').hidden=t!=='x';$('file').hidden=t!=='file'};
+$('add').onclick=async()=>{
+  const type=$('type').value,url=$('url').value.trim().replace(/\/+$/,'');
+  const item={type,url,name:$('name').value.trim()||'Lista '+(lists.length+1),user:$('user').value.trim(),pass:$('pass').value};
+  if(type==='file'){const f=$('file').files[0];if(!f)return;item.text=await f.text()}else if(!url)return;
+  lists.push(item);active=lists.length-1;write('lists',lists);write('active',active);cache={};
+  for(const id of ['name','url','user','pass','file'])$(id).value='';
+  $('dlg').close();goHome();
+};
+TITLES.forEach((t,i)=>{
+  const row=el('div');row.className='tile';
+  const big=el('button',t,()=>open(i)),ref=el('button','⇄',()=>open(i,true));
+  big.style.background=['#9333ea','#db2777','#0891b2'][i];ref.ariaLabel='Aggiorna';
+  row.append(big,ref);$('tiles').append(row);
+});
+$('favs').onclick=()=>show('★ Preferiti',read('fav',[]));
+$('recent').onclick=()=>show('🕘 Recenti',read('recent',[]));
+$('home').onclick=()=>back?show(back.title,back.items):goHome();
+$('lists').onclick=showLists;$('shut').onclick=()=>$('dlg').close();
+$('search').oninput=()=>{limit=120;render()};
+$('more').onclick=()=>{limit+=120;render()};
+$('close').onclick=stop;
+$('restart').onclick=()=>{$('video').currentTime=0;$('video').play()};
+$('format').onclick=()=>{format=(format+1)%3;$('video').style.objectFit=['contain','cover','fill'][format]};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" async></script>
+</body></html>
